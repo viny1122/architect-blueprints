@@ -1,0 +1,128 @@
+openapi: 3.0.3
+info:
+  title: Insurance Policy Management API
+  description: >-
+    API for managing insurance policies, claims, and customer profiles.
+    Requires authentication via Bearer token or API Key.
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@example-insurance.com
+servers:
+  - url: https://api.example-insurance.com
+    description: this is an example
+
+# SECURITY SCHEMES DEFINITION
+components:
+  securitySchemes:
+    # Option 1: OAuth2 (Recommended for user-facing actions)
+    OAuth2Auth:
+      type: oauth2
+      description: OAuth2 authorization with JWT bearer tokens.
+      flows:
+        clientCredentials:
+          tokenUrl: https://auth.example-insurance.com
+          scopes:
+            policies.read: Read policy data
+            policies.write: Create/update policies
+    
+    # Option 2: API Key (For partner/system-to-system)
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-KEY
+      description: Enter your API key in the header.
+
+  # DATA MODELS (SCHEMAS)
+  schemas:
+    Policy:
+      type: object
+      required:
+        - policyId
+        - policyType
+        - coverageAmount
+        - status
+      properties:
+        policyId:
+          type: string
+          example: "POL-123456789"
+        policyType:
+          type: string
+          enum: [AUTO, HOME, LIFE]
+          example: "AUTO"
+        coverageAmount:
+          type: number
+          format: float
+          example: 50000.00
+        status:
+          type: string
+          enum: [ACTIVE, PENDING, EXPIRED]
+          example: "ACTIVE"
+        insuredName:
+          type: string
+          example: "John Doe"
+
+# GLOBAL SECURITY: Apply security to all paths by default
+security:
+  - OAuth2Auth: [policies.read]
+  - ApiKeyAuth: []
+
+paths:
+  /policies:
+    get:
+      summary: Retrieve a list of policies
+      tags:
+        - Policies
+      responses:
+        '200':
+          description: A list of policies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Policy'
+        '401':
+          description: Unauthorized - Invalid or missing token/key
+        '403':
+          description: Forbidden - Insufficient permissions
+
+    post:
+      summary: Create a new policy
+      tags:
+        - Policies
+      security:
+        # Override global security to require write scope for post
+        - OAuth2Auth: [policies.write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Policy'
+      responses:
+        '201':
+          description: Policy created successfully
+        '400':
+          description: Invalid input
+
+  /policies/{policyId}:
+    get:
+      summary: Get policy by ID
+      tags:
+        - Policies
+      parameters:
+        - name: policyId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Policy details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+        '404':
+          description: Policy not found
